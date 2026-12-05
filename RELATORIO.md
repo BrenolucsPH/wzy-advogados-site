@@ -5,7 +5,7 @@ Data: 05/12/2026
 ## 1. Resumo
 
 Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Node 24 + Express, páginas geradas no build, SQLite embutido. Lighthouse mobile: 100/100/100/100 nas páginas medidas; 42 testes automatizados passando.
-Ficou de fora ou depende de você: dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, hospedagem/DNS/SMTP, varredura com gitleaks (Docker estava desligado) e os commits no git (a criação de commits foi bloqueada pela política de permissões desta sessão).
+Ficou de fora ou depende de você: dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, DNS/SMTP e a varredura com gitleaks (Docker estava desligado; feita varredura por padrões em todo o histórico, sem achados).
 
 ## 2. Tabela de conformidade
 
@@ -112,7 +112,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | SEG-13 | Não se aplica | — | Sem preços ou pagamentos |
 | SEG-14 | Atendida | revisão de `src/client` | Nenhuma chave no navegador; SMTP só no servidor |
 | SEG-15 | Atendida | `config.js`; teste "produção sem SMTP… não inicia" | `.env` no `.gitignore`; `.env.example` sem valores |
-| SEG-16 | Parcial | varredura por padrões (grep): 0 achados | gitleaks não rodou (Docker desligado) e ainda não há histórico git. Rodar gitleaks antes do primeiro push (seção 7) |
+| SEG-16 | Parcial | varredura por padrões em todo o histórico (`git log -p --all`) e por nomes de arquivo (`.env`, `.sqlite`, `.pem`, `.key`): 0 achados | gitleaks não rodou (Docker desligado). Rodar quando possível (seção 7) |
 | SEG-17 | Atendida | — | Nenhuma chave foi criada ou exposta. Chaves que você vai criar: seção 7 |
 | SEG-18 | Atendida | `app.js` error handler; teste "JSON malformado… sem detalhes internos" | |
 | SEG-19 | Atendida | `tests/production.test.js` | HTTP → HTTPS 301, HSTS 1 ano. TLS em si é da hospedagem |
@@ -184,7 +184,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | EXT-09 | Atendida | fila de e-mail; erro e "tentar de novo" no chat; mensagens claras no formulário | Sem mapa, pagamento ou IA |
 | EXT-10 | Não se aplica | — | O chat não usa IA |
 | EXT-11 | Atendida | `README.md`, `.env.example`, `LICENSES.md` | |
-| EXT-12 | Parcial | `.gitignore`; varredura sem segredos | Repositório iniciado, mas os commits foram bloqueados pela política desta sessão. Comandos sugeridos na seção 7 |
+| EXT-12 | Atendida | `git log`: 5 commits por assunto (estrutura, servidor, páginas, testes, documentação); `.gitignore`; histórico sem segredos | |
 
 ## 3. Relatório de falhas de segurança (SEG-26 e SEG-27)
 
@@ -270,6 +270,6 @@ O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação
    - DKIM: registro(s) CNAME/TXT fornecidos pelo provedor
    - DMARC: TXT em `_dmarc.seudominio.com.br` começando com `v=DMARC1; p=none; rua=mailto:<sua-caixa>` e, depois de 2 a 4 semanas sem problemas, `p=quarantine`
 5. **Hospedagem**: `TRUST_PROXY=1`, `SITE_URL` com https, disco persistente para `/data`, CDN na frente, retenção de logs de 6 meses, alertas para `"level":"error"` e `"level":"security"`, agendamento diário de `npm run backup` com cópia para outro local.
-6. **Git** (os commits desta sessão foram bloqueados): revise e rode `git add -A` e `git commit -m "Site WZY Advogados: primeira versão"` (ou commits menores por pasta). Antes do primeiro push, com o Docker Desktop aberto: `docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:latest git /repo`.
+6. **Gitleaks**: com o Docker Desktop aberto, rode `docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:latest git /repo` para confirmar a varredura de segredos do histórico.
 7. Teste de invasão contratado não é necessário: o site não tem pagamento nem login.
 8. Depois de publicar, rode o Lighthouse no domínio real e acompanhe os eventos `web_vitals` nos logs.
