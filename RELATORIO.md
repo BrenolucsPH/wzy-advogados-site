@@ -254,8 +254,11 @@ Ferramenta: Lighthouse 13.7.0, modo celular (Moto G Power emulado), limitação 
 | Início, com fotos (local, build de desenvolvimento) | Depois das fotos | 100 | 100 | 100 | 69* | 0,8s | 0 | — |
 | Direito Civil, com fotos (local) | Depois das fotos | 100 | 100 | 100 | 69* | 1,2s | 0 | — |
 | Quem somos, com fotos (local) | Depois das fotos | 100 | 100 | 100 | 69* | 0,8s | 0 | — |
+| Início, com fotos, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 1,1s | 0 | 0ms |
+| Direito Civil, com fotos, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 1,1s | 0 | 0ms |
+| Quem somos, com fotos, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 0,9s | 0 | 0ms |
 
-O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação de propósito. Não houve otimização de velocidade a fazer: a primeira medição já ficou dentro das metas, então nenhuma infraestrutura extra foi adicionada. Peso total da home: 86 KiB sem fotos e 148 KiB com fotos (medido localmente; o celular recebe as versões de 480–800px). *SEO 69 local = `robots.txt` de desenvolvimento, mesmo motivo do 66 "antes". INP não é medido em laboratório; ele virá da medição real (PERF-25) após a publicação.
+O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação de propósito. Não houve otimização de velocidade a fazer: a primeira medição já ficou dentro das metas, então nenhuma infraestrutura extra foi adicionada. Peso total da home: 86 KiB sem fotos e 148 KiB com fotos localmente e 140 KiB no site publicado (o celular recebe as versões de 480–800px). *SEO 69 local = `robots.txt` de desenvolvimento, mesmo motivo do 66 "antes". INP não é medido em laboratório; ele virá da medição real (PERF-25) após a publicação.
 
 ## 6. Suposições
 
