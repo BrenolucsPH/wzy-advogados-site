@@ -11,6 +11,10 @@
   "functions": {
     "api/index.js": {
       "maxDuration": 15
+    },
+    "api/nao-encontrado.js": {
+      "maxDuration": 5,
+      "includeFiles": "dist/404.html"
     }
   },
   "redirects": [
@@ -62,7 +66,7 @@
   ],
   "rewrites": [
     {
-      "source": "/api/:path*",
+      "source": "/api/:path((?!nao-encontrado$).*)",
       "destination": "/api"
     },
     {
@@ -96,6 +100,10 @@
     {
       "source": "/cookies",
       "destination": "/cookies.html"
+    },
+    {
+      "source": "/((?!api/|assets/|robots\\.txt$|sitemap\\.xml$).+)",
+      "destination": "/api/nao-encontrado"
     }
   ],
   "headers": [

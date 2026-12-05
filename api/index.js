@@ -34,11 +34,12 @@ function buildHandler() {
     log('error', 'config.invalid', { detail: err instanceof Error ? err.message.slice(0, 500) : 'unknown' });
     const fallback = express();
     fallback.disable('x-powered-by');
-    fallback.use((_req, res) => {
+    fallback.post(['/api/contato', '/api/vitals'], (_req, res) => {
       res.status(503).set('Cache-Control', 'no-store').json({
         error: 'O formulário está temporariamente indisponível. Tente novamente mais tarde.',
       });
     });
+    fallback.use((_req, res) => res.status(404).json({ error: 'Endereço não encontrado.' }));
     return fallback;
   }
 }

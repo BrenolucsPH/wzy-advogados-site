@@ -248,3 +248,30 @@ describe('configuração do Vercel', () => {
     assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
   });
 });
+
+describe('função 404 do Vercel', () => {
+  test('responde 404 com a página de não encontrado', async () => {
+    const { default: handler } = await import('../api/nao-encontrado.js');
+    /** @type {Record<string, string>} */
+    const headers = {};
+    let body = '';
+    const res = /** @type {any} */ ({
+      statusCode: 0,
+      setHeader: (/** @type {string} */ k, /** @type {string} */ v) => (headers[k.toLowerCase()] = v),
+      end: (/** @type {string} */ b) => (body = b ?? ''),
+    });
+    handler(/** @type {any} */ ({ method: 'GET' }), res);
+    assert.equal(res.statusCode, 404);
+    assert.match(headers['content-type'], /text\/html/);
+    assert.match(body, /Página não encontrada/);
+  });
+
+  test('regra final não captura páginas, arquivos nem a API', () => {
+    const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    const last = vercel.rewrites.at(-1);
+    assert.equal(last.destination, '/api/nao-encontrado');
+    const re = new RegExp(`^${last.source}$`);
+    for (const ok of ['/', '/assets/main.123.js', '/api/contato', '/robots.txt', '/sitemap.xml']) assert.ok(!re.test(ok), ok);
+    for (const miss of ['/nao-existe', '/a/b', '/.env', '/package.json']) assert.ok(re.test(miss), miss);
+  });
+});
