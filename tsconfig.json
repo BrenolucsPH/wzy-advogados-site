@@ -11,5 +11,5 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["node"]
   },
-  "include": ["src/**/*.js", "scripts/**/*.js", "tests/**/*.js"]
+  "include": ["api/**/*.js", "src/**/*.js", "scripts/**/*.js", "tests/**/*.js"]
 }

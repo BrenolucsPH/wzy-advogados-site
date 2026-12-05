@@ -81,15 +81,15 @@ describe('fluxo de contato', () => {
 });
 
 describe('prazo de guarda (LGPD-08)', () => {
-  test('contatos vencidos são excluídos, recentes ficam', () => {
+  test('contatos vencidos são excluídos, recentes ficam', async () => {
     const db = openDatabase(':memory:');
     const lead = { name: 'A', email: 'a@a.com', phone: null, area: 'civil', message: 'mensagem de teste', privacyVersion: 'v' };
     const now = new Date('2026-12-05T12:00:00Z');
-    db.insertLead(lead, new Date('2026-05-01T00:00:00Z')); // 218 dias atrás
-    db.insertLead(lead, new Date('2026-11-01T00:00:00Z')); // 34 dias atrás
-    assert.equal(db.purgeExpired(180, now), 1);
-    assert.equal(db.count(), 1);
-    db.close();
+    await db.insertLead(lead, new Date('2026-05-01T00:00:00Z')); // 218 dias atrás
+    await db.insertLead(lead, new Date('2026-11-01T00:00:00Z')); // 34 dias atrás
+    assert.equal(await db.purgeExpired(180, now), 1);
+    assert.equal(await db.count(), 1);
+    await db.close();
   });
 });
 
@@ -98,7 +98,7 @@ describe('fila de e-mail (PERF-18, EXT-09)', () => {
 
   test('falha do provedor: no máximo uma nova tentativa, contato não se perde', async () => {
     const db = openDatabase(':memory:');
-    db.insertLead(lead);
+    await db.insertLead(lead);
     let calls = 0;
     const failing = { enabled: true, sendLeadNotice: async () => { calls++; throw new Error('SMTP fora do ar'); } };
     await processMailQueue(db, failing);
@@ -108,19 +108,19 @@ describe('fila de e-mail (PERF-18, EXT-09)', () => {
     const row = /** @type {any} */ (db.raw.prepare('SELECT mail_status, mail_attempts FROM leads').get());
     assert.equal(row.mail_status, 'failed');
     assert.equal(row.mail_attempts, 2);
-    assert.equal(db.count(), 1);
-    db.close();
+    assert.equal(await db.count(), 1);
+    await db.close();
   });
 
   test('envio com sucesso marca como enviado', async () => {
     const db = openDatabase(':memory:');
-    db.insertLead(lead);
+    await db.insertLead(lead);
     /** @type {any[]} */
     const sent = [];
     await processMailQueue(db, { enabled: true, sendLeadNotice: async (l) => void sent.push(l) });
     assert.equal(sent.length, 1);
     assert.equal(/** @type {any} */ (db.raw.prepare('SELECT mail_status FROM leads').get()).mail_status, 'sent');
-    db.close();
+    await db.close();
   });
 
   test('e-mail ao escritório é só texto (sem HTML vindo do visitante)', () => {
@@ -130,20 +130,20 @@ describe('fila de e-mail (PERF-18, EXT-09)', () => {
 });
 
 describe('backup e restauração (EXT-02)', () => {
-  test('backup íntegro e restauração recuperam os dados', () => {
+  test('backup íntegro e restauração recuperam os dados', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'wzy-bkp-'));
     try {
       const dbPath = join(dir, 'live.sqlite');
       const db = openDatabase(dbPath);
-      db.insertLead({ name: 'B', email: 'b@b.com', phone: null, area: 'civil', message: 'mensagem de teste', privacyVersion: 'v' });
+      await db.insertLead({ name: 'B', email: 'b@b.com', phone: null, area: 'civil', message: 'mensagem de teste', privacyVersion: 'v' });
       const backup = backupDatabase(dbPath, join(dir, 'bkp', 'b1.sqlite'));
-      db.insertLead({ name: 'C', email: 'c@c.com', phone: null, area: 'civil', message: 'depois do backup', privacyVersion: 'v' });
-      db.close();
+      await db.insertLead({ name: 'C', email: 'c@c.com', phone: null, area: 'civil', message: 'depois do backup', privacyVersion: 'v' });
+      await db.close();
       const restored = restoreDatabase(backup, join(dir, 'restored.sqlite'));
       assert.equal(restored, 1);
       const check = openDatabase(join(dir, 'restored.sqlite'));
-      assert.equal(check.count(), 1);
-      check.close();
+      assert.equal(await check.count(), 1);
+      await check.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -151,7 +151,7 @@ describe('backup e restauração (EXT-02)', () => {
 });
 
 describe('configuração (SEG-15, EXT-03)', () => {
-  test('produção sem SMTP ou sem HTTPS não inicia, e o erro não mostra valores', () => {
+  test('produção sem HTTPS ou com SMTP incompleto não inicia, e o erro não mostra valores', () => {
     assert.throws(
       () => loadConfig({ NODE_ENV: 'production', SITE_URL: 'http://exemplo.com.br', SMTP_PASS: 'senha-secreta-123' }),
       (err) => {
@@ -161,6 +161,19 @@ describe('configuração (SEG-15, EXT-03)', () => {
         assert.doesNotMatch(msg, /senha-secreta-123/);
         return true;
       },
+    );
+  });
+
+  test('origens aceitas: domínio próprio + URLs do Vercel; SMTP ausente é permitido', () => {
+    const c = loadConfig({ NODE_ENV: 'production', SITE_URL: 'https://www.exemplo.com.br', VERCEL_URL: 'wzy-abc.vercel.app' });
+    assert.deepEqual(c.ALLOWED_ORIGINS, ['https://www.exemplo.com.br', 'https://wzy-abc.vercel.app']);
+    assert.equal(c.SMTP_ENABLED, false);
+  });
+
+  test('DATABASE_URL inválida é recusada sem mostrar o valor', () => {
+    assert.throws(
+      () => loadConfig({ SITE_URL: 'http://localhost:3000', DATABASE_URL: 'mysql://u:segredo-xyz@h/db' }),
+      (err) => !/segredo-xyz/.test(/** @type {Error} */ (err).message) && /DATABASE_URL/.test(/** @type {Error} */ (err).message),
     );
   });
 

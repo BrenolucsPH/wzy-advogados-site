@@ -170,6 +170,8 @@ export function initContact() {
         showErrors(data.fields, true);
         focusFirstError(data.fields);
         showAlert('Revise os campos destacados.');
+      } else if (res.status === 503) {
+        showAlert('O formulário está temporariamente indisponível. Tente mais tarde. Seus dados continuam no formulário.');
       } else if (res.status === 429) {
         showAlert('Muitos envios em pouco tempo. Aguarde alguns minutos e tente de novo. Seus dados continuam no formulário.');
       } else {

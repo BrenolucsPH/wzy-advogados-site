@@ -112,7 +112,7 @@ describe('formulário de contato: ataques', () => {
     assert.equal(res.status, 422);
     const body = await res.json();
     assert.ok(body.fields.name);
-    assert.equal(srv.db.count(), 0);
+    assert.equal(await srv.db.count(), 0);
   });
 
   test('SQL injection na mensagem é gravado como texto literal (consulta parametrizada)', async () => {
@@ -121,7 +121,7 @@ describe('formulário de contato: ataques', () => {
     assert.equal(res.status, 201);
     const row = /** @type {any} */ (srv.db.raw.prepare('SELECT message FROM leads').get());
     assert.equal(row.message, payload);
-    assert.equal(srv.db.count(), 1);
+    assert.equal(await srv.db.count(), 1);
   });
 
   test('script no nome é barrado; na mensagem nunca é exibido como HTML (SEG-11)', async () => {
@@ -160,10 +160,10 @@ describe('formulário de contato: ataques', () => {
   });
 
   test('campo-armadilha preenchido: responde sucesso, não grava', async () => {
-    const before = srv.db.count();
+    const before = await srv.db.count();
     const res = await postJson(srv.base, '/api/contato', { ...validLead(), website: 'http://spam.example' });
     assert.equal(res.status, 201);
-    assert.equal(srv.db.count(), before);
+    assert.equal(await srv.db.count(), before);
   });
 
   test('métodos diferentes de POST na API são recusados', async () => {
@@ -196,7 +196,7 @@ describe('limite de requisições (SEG-22)', () => {
       }
       const blocked = await postJson(srv.base, '/api/contato', validLead());
       assert.equal(blocked.status, 429);
-      assert.equal(srv.db.count(), 0);
+      assert.equal(await srv.db.count(), 0);
     } finally {
       await srv.close();
     }

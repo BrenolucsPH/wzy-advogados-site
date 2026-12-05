@@ -76,6 +76,8 @@ for (const page of all) {
   writeFileSync(join(pub, page.file), layout(page, site, assets));
 }
 writeFileSync(join(dist, '404.html'), layout(p.notFound, site, assets));
+// No Vercel a CDN entrega 404.html da pasta pública com status 404 real.
+if (process.env.VERCEL) writeFileSync(join(pub, '404.html'), layout(p.notFound, site, assets));
 
 // SEO (EXT-05)
 const today = new Date().toISOString().slice(0, 10);
@@ -85,7 +87,7 @@ ${all.map((pg) => `  <url><loc>${site.url}${pg.path}</loc><lastmod>${today}</las
 </urlset>
 `;
 writeFileSync(join(pub, 'sitemap.xml'), sitemap);
-const indexable = site.env === 'production';
+const indexable = site.indexable;
 writeFileSync(
   join(pub, 'robots.txt'),
   indexable

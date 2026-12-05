@@ -5,7 +5,7 @@ export default [
   { ignores: ['dist/**', 'node_modules/**', 'data/**', 'backups/**', '.lighthouse/**'] },
   js.configs.recommended,
   {
-    files: ['src/server/**/*.js', 'src/site/**/*.js', 'scripts/**/*.js', 'tests/**/*.js', '*.js'],
+    files: ['api/**/*.js', 'src/server/**/*.js', 'src/site/**/*.js', 'scripts/**/*.js', 'tests/**/*.js', '*.js'],
     languageOptions: { globals: { ...globals.node } },
   },
   {

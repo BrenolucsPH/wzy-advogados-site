@@ -12,3 +12,4 @@ coverage/
 *.sqlite-*
 *.db
 .DS_Store
+.vercel

@@ -22,7 +22,7 @@ export async function startTestServer(opts = {}) {
     savedCount: () => saved,
     async close() {
       await new Promise((r) => /** @type {any} */ (server).close(r));
-      db.close();
+      await db.close();
     },
   };
 }

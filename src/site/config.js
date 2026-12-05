@@ -7,8 +7,10 @@ const v = (/** @type {string} */ key) => (process.env[key] ?? '').trim();
 export function siteConfig() {
   const days = Number(v('LEAD_RETENTION_DAYS') || 180);
   return {
-    url: (v('SITE_URL') || 'http://localhost:3000').replace(/\/+$/, ''),
+    url: (v('SITE_URL') || (v('VERCEL_PROJECT_PRODUCTION_URL') ? `https://${v('VERCEL_PROJECT_PRODUCTION_URL')}` : 'http://localhost:3000')).replace(/\/+$/, ''),
     env: v('NODE_ENV') || 'development',
+    // No Vercel, só o deploy de produção é indexado; prévias (preview) ficam fora do Google.
+    indexable: v('VERCEL') ? v('VERCEL_ENV') === 'production' : v('NODE_ENV') === 'production',
     name: v('FIRM_NAME') || 'WZY Advogados',
     legalName: v('FIRM_LEGAL_NAME'),
     cnpj: v('FIRM_CNPJ'),

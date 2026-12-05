@@ -1,5 +1,6 @@
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
+import { openPostgres } from './db-postgres.js';
 import { createApp } from './app.js';
 import { createMailer, processMailQueue } from './mailer.js';
 import { log } from './logger.js';
@@ -13,7 +14,8 @@ try {
   process.exit(1);
 }
 
-const db = openDatabase(config.DATABASE_PATH);
+/** @type {import('./db.js').Database} */
+const db = config.DATABASE_URL ? openPostgres(config.DATABASE_URL, { max: 5 }) : openDatabase(config.DATABASE_PATH);
 const mailer = createMailer(config);
 if (!mailer.enabled) {
   log('warn', 'mail.disabled', { note: 'SMTP não configurado: contatos ficam guardados no banco sem aviso por e-mail.' });
@@ -25,20 +27,26 @@ async function runQueue() {
   queueRunning = true;
   try {
     await processMailQueue(db, mailer);
+  } catch (err) {
+    log('error', 'mail.queue_error', { detail: err instanceof Error ? err.message.slice(0, 200) : 'unknown' });
   } finally {
     queueRunning = false;
   }
 }
 
-function runPurge() {
-  const removed = db.purgeExpired(config.LEAD_RETENTION_DAYS);
-  if (removed > 0) log('info', 'retention.purged', { removed, retentionDays: config.LEAD_RETENTION_DAYS });
+async function runPurge() {
+  try {
+    const removed = await db.purgeExpired(config.LEAD_RETENTION_DAYS);
+    if (removed > 0) log('info', 'retention.purged', { removed, retentionDays: config.LEAD_RETENTION_DAYS });
+  } catch (err) {
+    log('error', 'retention.purge_error', { detail: err instanceof Error ? err.message.slice(0, 200) : 'unknown' });
+  }
 }
 
 const app = createApp({ config, db, onLeadSaved: () => void runQueue() });
 
-runPurge();
-setInterval(runPurge, 6 * 60 * 60_000).unref(); // a cada 6 horas
+void runPurge();
+setInterval(() => void runPurge(), 6 * 60 * 60_000).unref(); // a cada 6 horas
 setInterval(() => void runQueue(), 5 * 60_000).unref(); // fila de e-mail: nova tentativa a cada 5 minutos
 
 const server = app.listen(config.PORT, () => {
@@ -49,8 +57,7 @@ server.requestTimeout = 20_000;
 
 function shutdown() {
   server.close(() => {
-    db.close();
-    process.exit(0);
+    void db.close().finally(() => process.exit(0));
   });
   setTimeout(() => process.exit(1), 10_000).unref();
 }

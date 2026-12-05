@@ -15,7 +15,7 @@ import { AREAS, formatBrPhone } from './validation.js';
  * @returns {Mailer}
  */
 export function createMailer(config) {
-  if (!config.SMTP_HOST || !config.LEADS_INBOX || !config.SMTP_FROM) {
+  if (!config.SMTP_ENABLED || !config.SMTP_HOST || !config.LEADS_INBOX || !config.SMTP_FROM) {
     return {
       enabled: false,
       async sendLeadNotice() {
@@ -69,21 +69,21 @@ export function createMailer(config) {
 /**
  * Processa a fila de envio guardada no banco (PERF-18).
  * Cada contato tem no máximo 2 tentativas (uma nova tentativa com espera crescente, PERF-17).
- * @param {import('./db.js').Database} db
+ * @param {Pick<import('./db.js').Database, 'pendingLeads' | 'markMail'>} db
  * @param {Mailer} mailer
  */
 export async function processMailQueue(db, mailer) {
   if (!mailer.enabled) return { sent: 0, failed: 0 };
   let sent = 0;
   let failed = 0;
-  for (const lead of db.pendingLeads(10)) {
+  for (const lead of await db.pendingLeads(10)) {
     try {
       await mailer.sendLeadNotice(lead);
-      db.markMail(lead.id, 'sent');
+      await db.markMail(lead.id, 'sent');
       sent++;
     } catch (err) {
       const giveUp = lead.mail_attempts + 1 >= 2;
-      db.markMail(lead.id, giveUp ? 'failed' : 'pending');
+      await db.markMail(lead.id, giveUp ? 'failed' : 'pending');
       failed++;
       log('error', 'mail.send_failed', {
         leadId: lead.id,

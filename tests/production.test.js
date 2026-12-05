@@ -32,6 +32,6 @@ test('produção: HTTP redireciona para HTTPS e HTTPS recebe HSTS + upgrade-inse
     assert.match(https.headers.get('content-security-policy') ?? '', /upgrade-insecure-requests/);
   } finally {
     await new Promise((r) => /** @type {any} */ (server).close(r));
-    db.close();
+    await db.close();
   }
 });
