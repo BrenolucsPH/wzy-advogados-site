@@ -11,6 +11,7 @@ import { layout } from './layout.js';
 import { pages, faqList } from './pages.js';
 import { legalPages } from './pages-legal.js';
 import { GRUPOS } from './content/faq.js';
+import { IMAGENS } from './content/imagens.js';
 
 const root = resolve('.');
 const dist = join(root, 'dist');
@@ -45,6 +46,15 @@ const ogPath = join(root, 'src/site/static/og.png');
 if (existsSync(ogPath)) emit('og.png', readFileSync(ogPath), 'png');
 else assets['og.png'] = '/assets/og-missing.png';
 
+// Fotos ilustrativas já otimizadas (npm run images)
+for (const [nome, img] of Object.entries(IMAGENS)) {
+  for (const w of img.widths) {
+    for (const fmt of ['avif', 'webp']) {
+      emit(`img/${nome}-${w}.${fmt}`, readFileSync(join(root, 'src/site/static/img', `${nome}-${w}.${fmt}`)), fmt);
+    }
+  }
+}
+
 const css = readFileSync(join(root, 'src/client/styles.css'), 'utf8')
   .replace('__FONT_HEAD_600__', assets['font-head-600'])
   .replace('__FONT_BODY_400__', assets['font-body-400'])
@@ -69,7 +79,7 @@ for (const m of ['chat', 'contact', 'vitals', 'cookies']) main = main.replace(`'
 emit('main.js', main, 'js');
 
 // Páginas
-const p = pages(site);
+const p = pages(site, assets);
 const l = legalPages(site);
 const all = [p.home, p.quemSomos, p.trabalhista, p.civil, p.faqPage, p.contato, l.privacidade, l.termos, l.cookies];
 for (const page of all) {

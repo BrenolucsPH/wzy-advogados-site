@@ -2,6 +2,7 @@ import { esc, icon } from './layout.js';
 import { faqs, GRUPOS } from './content/faq.js';
 import { equipe } from './content/equipe.js';
 import { AREAS } from '../server/validation.js';
+import { foto } from './foto.js';
 
 /** @typedef {import('./config.js').SiteConfig} SiteConfig */
 
@@ -42,8 +43,13 @@ const steps = `<ol class="steps">
   <li class="step"><span class="step-num" aria-hidden="true">3</span><div><h3>Você decide com clareza</h3><p>Explicamos caminhos, riscos e prazos. Honorários são apresentados por escrito antes de qualquer contratação.</p></div></li>
 </ol>`;
 
-/** @param {SiteConfig} site */
-export function pages(site) {
+/**
+ * @param {SiteConfig} site
+ * @param {Record<string, string>} assets mapa nome lógico -> URL com hash (fotos)
+ */
+export function pages(site, assets) {
+  const HEAD_SIZES = '(min-width: 960px) 420px, calc(100vw - 40px)';
+  const CARD_SIZES = '(min-width: 1200px) 560px, (min-width: 768px) 46vw, calc(100vw - 40px)';
   const allFaqs = faqList(site);
   const byGroup = (/** @type {string} */ g) => allFaqs.filter((f) => f.grupo === g);
 
@@ -55,12 +61,15 @@ export function pages(site) {
       'WZY Advogados: orientação e representação em Direito do Trabalho e Direito Civil. Explicamos seus direitos com clareza. Solicite atendimento pelo site.',
     body: `<section class="hero">
   <div class="container hero-inner">
+    <div class="hero-text">
     <h1>Direito do Trabalho e Direito Civil, explicados com clareza e conduzidos com rigor.</h1>
     <p class="lead">O ${esc(site.name)} orienta e representa pessoas e empresas em questões trabalhistas e cíveis. Conte o que aconteceu e retornamos pelo canal que você preferir.</p>
     <div class="hero-actions">
       <a class="btn btn-primary" href="/contato">Solicitar atendimento ${icon.arrow}</a>
       <a class="link-quiet" href="/perguntas-frequentes">Ver perguntas frequentes</a>
     </div>
+    </div>
+    ${foto('biblioteca', assets, { sizes: HEAD_SIZES, eager: true, className: 'hero-photo' })}
   </div>
 </section>
 
@@ -68,7 +77,8 @@ export function pages(site) {
   <div class="container">
     <h2 id="areas-title">Áreas de atuação</h2>
     <div class="grid-2">
-      <article class="card">
+      <article class="card card-media">
+        ${foto('trabalho', assets, { sizes: CARD_SIZES, className: 'card-photo' })}
         <h3>Direito do Trabalho</h3>
         <ul class="list">
           <li>Verbas rescisórias e FGTS</li>
@@ -79,7 +89,8 @@ export function pages(site) {
         </ul>
         <a class="link-arrow" href="/direito-trabalhista">Saiba mais sobre Direito do Trabalho ${icon.arrow}</a>
       </article>
-      <article class="card">
+      <article class="card card-media">
+        ${foto('contrato', assets, { sizes: CARD_SIZES, className: 'card-photo' })}
         <h3>Direito Civil</h3>
         <ul class="list">
           <li>Contratos: elaboração, revisão e rescisão</li>
@@ -142,10 +153,13 @@ ${ctaBand()}`,
     title: 'Quem somos',
     description:
       'Conheça o WZY Advogados: escritório dedicado ao Direito do Trabalho e ao Direito Civil, com atendimento direto, linguagem clara e sigilo profissional.',
-    body: `<section class="page-head">
-  <div class="container narrow">
+    body: `<section class="page-head page-head-media">
+  <div class="container page-head-inner">
+    <div>
     <h1>Quem somos</h1>
     <p class="lead">O ${esc(site.name)} é um escritório de advocacia dedicado ao Direito do Trabalho e ao Direito Civil. Atendemos pessoas e empresas que precisam entender seus direitos e tomar decisões com segurança.</p>
+    </div>
+    ${foto('reuniao', assets, { sizes: HEAD_SIZES, eager: true, className: 'head-photo' })}
   </div>
 </section>
 
@@ -178,7 +192,7 @@ ${ctaBand('Fale com o escritório')}`,
   };
 
   /**
-   * @param {{path: string, file: string, title: string, h1: string, description: string, lead: string, cobre: string[], docs: string[], prazos: string, grupo: string, ctaTitle: string}} a
+   * @param {{path: string, file: string, title: string, h1: string, description: string, lead: string, cobre: string[], docs: string[], prazos: string, grupo: string, ctaTitle: string, foto: import('./foto.js').NomeFoto}} a
    */
   const areaPage = (a) => ({
     path: a.path,
@@ -186,11 +200,14 @@ ${ctaBand('Fale com o escritório')}`,
     nav: a.path,
     title: a.title,
     description: a.description,
-    body: `<section class="page-head">
-  <div class="container narrow">
+    body: `<section class="page-head page-head-media">
+  <div class="container page-head-inner">
+    <div>
     <h1>${esc(a.h1)}</h1>
     <p class="lead">${esc(a.lead)}</p>
     <a class="btn btn-primary" href="/contato">Solicitar atendimento ${icon.arrow}</a>
+    </div>
+    ${foto(a.foto, assets, { sizes: HEAD_SIZES, eager: true, className: 'head-photo' })}
   </div>
 </section>
 <section class="section" aria-labelledby="cobre-title">
@@ -248,6 +265,7 @@ ${ctaBand(a.ctaTitle)}`,
     prazos:
       'A ação trabalhista deve ser proposta em até 2 anos após o fim do contrato, e alcança direitos dos últimos 5 anos (Constituição Federal, art. 7º, XXIX). Depois disso, os direitos podem se perder. Se o contrato terminou há algum tempo, procure orientação o quanto antes.',
     grupo: 'trabalhista',
+    foto: 'trabalho',
     ctaTitle: 'Tem uma questão trabalhista?',
   });
 
@@ -277,6 +295,7 @@ ${ctaBand(a.ctaTitle)}`,
     prazos:
       'Os prazos variam: a reparação civil prescreve em 3 anos (Código Civil, art. 206, § 3º, V), dívidas em documento em 5 anos (art. 206, § 5º, I) e reclamações por defeito aparente de produto em 30 ou 90 dias (Código de Defesa do Consumidor, art. 26). Reúna os documentos e busque orientação logo.',
     grupo: 'civil',
+    foto: 'contrato',
     ctaTitle: 'Tem uma questão cível?',
   });
 

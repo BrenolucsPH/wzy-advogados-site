@@ -4,7 +4,7 @@ Data: 05/12/2026 (atualizado com o deploy no Vercel + Supabase)
 
 ## 1. Resumo
 
-Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Páginas geradas no build e servidas pela CDN do Vercel; API em função serverless em São Paulo; banco Postgres no Supabase em São Paulo (SQLite local no desenvolvimento). Lighthouse mobile: 100/100/100/100 nas páginas medidas; 54 testes automatizados passando. Publicado em https://wzy-advogados-site.vercel.app
+Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Páginas geradas no build e servidas pela CDN do Vercel; API em função serverless em São Paulo; banco Postgres no Supabase em São Paulo (SQLite local no desenvolvimento). Lighthouse mobile: 100/100/100/100 nas páginas medidas; 55 testes automatizados passando. Fotos ilustrativas gratuitas (Unsplash) no início, quem somos e páginas das áreas. Publicado em https://wzy-advogados-site.vercel.app
 Ficou de fora ou depende de você: definir a senha do banco e a variável `DATABASE_URL` (sem isso o formulário fica indisponível), dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, DNS/SMTP e a varredura com gitleaks (Docker estava desligado; feita varredura por padrões em todo o histórico, sem achados).
 
 ## 2. Tabela de conformidade
@@ -68,8 +68,8 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
-| PERF-01 | Não se aplica | — | O site não exibe imagens raster. Só há `og.png` (só para redes sociais, que exigem PNG/JPG) e favicon SVG |
-| PERF-02 | Não se aplica | — | Idem; o LCP é texto |
+| PERF-01 | Atendida | `scripts/images.js`, `src/site/foto.js`; teste "fotos: auto-hospedadas, leves..." | 4 fotos em AVIF com WebP de reserva, 3 larguras (480/800/1200) e `srcset`/`sizes`; maior arquivo 63 KB (AVIF) / 86 KB (WebP); sem metadados EXIF. `og.png` continua PNG porque redes sociais não aceitam AVIF |
+| PERF-02 | Atendida | `foto.js`; teste de fotos; Lighthouse CLS 0 | `width`/`height` em toda foto (sem salto de layout); `loading="lazy"` abaixo da dobra e `fetchpriority="high"` na foto do topo |
 | PERF-03 | Atendida | `chat.js` debounce 300ms | Busca é local (sem requisição a cancelar) |
 | PERF-04 | Não se aplica | — | Não há ação de baixo risco que dependa do servidor. O envio do formulário não é otimista de propósito: a pessoa precisa saber se a mensagem chegou |
 | PERF-05 | Atendida | `main.js` (imports dinâmicos), `build.js` | Chat, formulário, cookies e medição em arquivos separados; medição só após consentimento |
@@ -155,8 +155,8 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
-| IP-01 | Atendida | `LICENSES.md` | Fontes OFL; ícones e imagens próprios |
-| IP-02 | Atendida | — | Nenhum logo de terceiros |
+| IP-01 | Atendida | `LICENSES.md`, `src/site/content/imagens.js` | Fontes OFL; ícones próprios; 4 fotos sob a Licença Unsplash (uso comercial gratuito, sem crédito obrigatório), com autor e link de origem registrados. Conferido na página de cada foto que não são Unsplash+ (pagas) |
+| IP-02 | Atendida | revisão das fotos; aviso no rodapé | Nenhum logo de terceiros. Fotos sem marcas visíveis e sem rostos identificáveis; o rodapé informa que são ilustrativas e não retratam equipe, escritório ou clientes |
 | IP-03 | Atendida | `LICENSES.md` (contagem do lockfile) | Sem GPL/AGPL/LGPL |
 
 ### Acessibilidade (A11Y)
@@ -164,7 +164,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
 | A11Y-01 | Atendida | cálculo de contraste + Lighthouse 100 | Texto 13,19:1; secundário 9,41:1; apoio 5,96:1; botão 8,75:1; erro 7,69:1. Borda dos campos estava 2,84:1 e foi corrigida para 5,96:1 |
-| A11Y-02 | Atendida | ícones `aria-hidden`; `og:image:alt` | Não há imagens informativas no conteúdo |
+| A11Y-02 | Atendida | ícones `aria-hidden`; `og:image:alt`; fotos com `alt=""` | As fotos são decorativas (não trazem informação), por isso `alt=""` para leitores de tela as ignorarem. Descrição de cada uma fica em `imagens.js` caso alguma passe a ser informativa |
 | A11Y-03 | Atendida | teste manual (Tab → "Pular para o conteúdo"); `:focus-visible`; `<dialog>` fecha com Esc | |
 | A11Y-04 | Atendida | testes "único H1, lang pt-BR" e "todos os campos têm rótulo"; `role="alert"` e `aria-invalid` | |
 | A11Y-05 | Atendida | erros com texto "Erro:" além da cor; `prefers-reduced-motion` | |
@@ -173,7 +173,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
-| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 54 testes ok (7 contra Postgres real embutido) | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
+| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 55 testes ok (7 contra Postgres real embutido) | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
 | EXT-02 | Parcial | `scripts/backup.js`, teste "backup e restauração" (SQLite) | No Supabase gratuito não há backup para download: exporte com `pg_dump` ou contrate o plano Pro (backup diário). Restauração do Postgres não testada |
 | EXT-03 | Atendida | `config.js`, `.env.example`, README "Ambientes" | Produção = branch `main`; prévias do Vercel = homologação, sem indexação |
 | EXT-04 | Atendida | screenshots 360/768/1280; `scrollWidth <= innerWidth` | |
@@ -251,8 +251,11 @@ Ferramenta: Lighthouse 13.7.0, modo celular (Moto G Power emulado), limitação 
 | Início, publicado no Vercel (https://wzy-advogados-site.vercel.app) | Produção | 100 | 100 | 100 | 100 | 1,1s | 0 | 0ms |
 | Contato, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 0,9s | 0 | 0ms |
 | Perguntas frequentes, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 0,9s | 0 | 0ms |
+| Início, com fotos (local, build de desenvolvimento) | Depois das fotos | 100 | 100 | 100 | 69* | 0,8s | 0 | — |
+| Direito Civil, com fotos (local) | Depois das fotos | 100 | 100 | 100 | 69* | 1,2s | 0 | — |
+| Quem somos, com fotos (local) | Depois das fotos | 100 | 100 | 100 | 69* | 0,8s | 0 | — |
 
-O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação de propósito. Não houve otimização de velocidade a fazer: a primeira medição já ficou dentro das metas, então nenhuma infraestrutura extra foi adicionada. Peso total da home: 86 KiB. INP não é medido em laboratório; ele virá da medição real (PERF-25) após a publicação.
+O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação de propósito. Não houve otimização de velocidade a fazer: a primeira medição já ficou dentro das metas, então nenhuma infraestrutura extra foi adicionada. Peso total da home: 86 KiB sem fotos e 148 KiB com fotos (medido localmente; o celular recebe as versões de 480–800px). *SEO 69 local = `robots.txt` de desenvolvimento, mesmo motivo do 66 "antes". INP não é medido em laboratório; ele virá da medição real (PERF-25) após a publicação.
 
 ## 6. Suposições
 
@@ -263,6 +266,7 @@ O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação
 5. Nenhum dado real do escritório foi informado (OAB, CNPJ, endereço, telefone, equipe): os campos ficam ocultos até serem preenchidos.
 6. Hospedagem recomendada no Brasil (região São Paulo) com disco persistente; não contratei nem publiquei nada.
 7. O tema escuro é a identidade visual pedida, não um "modo escuro" opcional.
+8. As fotos são de banco de imagens gratuito (Unsplash) e servem só para ilustrar. Quando houver fotos reais do escritório e da equipe (com autorização de uso de imagem de cada pessoa), troque-as pelos mesmos nomes em `src/site/content/imagens.js` e rode `npm run images`.
 
 ## 7. O que você precisa fazer
 

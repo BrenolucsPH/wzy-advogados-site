@@ -136,6 +136,7 @@ ${page.body}
   <div class="container footer-bottom">
     <p>© ${new Date().getFullYear()} ${esc(site.name)}${legalLine ? ` · ${legalLine}` : ''}</p>
     <p>Conteúdo informativo. Não substitui a análise de um advogado sobre o seu caso.</p>
+    <p>Fotos ilustrativas de banco de imagens (Unsplash). Não retratam a equipe, o escritório nem clientes.</p>
   </div>
 </footer>
 <button class="chat-launcher" type="button" data-chat-open aria-haspopup="dialog">${icon.chat}<span>Dúvidas frequentes</span></button>

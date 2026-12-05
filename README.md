@@ -36,6 +36,7 @@ Abra http://localhost:3000. Sem SMTP configurado, os contatos ficam guardados no
 | `npm run check` | Lint + verificação de tipos + testes (rode antes de cada entrega) |
 | `npm test` | Build + testes automatizados |
 | `npm run og` | Gera a imagem de compartilhamento `src/site/static/og.png` (usa o Chrome) |
+| `npm run images -- <pasta>` | Gera as fotos otimizadas (AVIF/WebP, 3 larguras) a partir dos originais na pasta indicada |
 | `npm run backup` | Cria cópia verificada do banco em `backups/` (mantém as 30 mais recentes) |
 | `npm run restore -- <arquivo>` | Restaura um backup (com o servidor parado) |
 
@@ -134,6 +135,7 @@ node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(p
 
 - Perguntas frequentes e chat: `src/site/content/faq.js` (uma fonte para os dois).
 - Equipe: `src/site/content/equipe.js` (seção aparece quando houver itens).
+- Fotos: `src/site/content/imagens.js` (recorte, autor, origem). Para trocar uma foto, coloque o original na pasta de entrada com o nome indicado em `ORIGINAIS`, rode `npm run images -- <pasta>` e registre a licença em `LICENSES.md`. As fotos atuais são ilustrativas (Unsplash).
 - Textos das páginas: `src/site/pages.js`; textos legais: `src/site/pages-legal.js`.
 - Ao mudar a Política de Privacidade, atualize `PRIVACY_VERSION` em `src/site/content/legal-version.js`.
 

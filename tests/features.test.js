@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { startTestServer, postJson, validLead } from './helpers.js';
@@ -221,6 +221,30 @@ describe('páginas geradas (EXT-05, A11Y-04)', () => {
         assert.ok(existing.has(href), `${p}: link quebrado ${href}`);
       }
     }
+  });
+
+  test('fotos: auto-hospedadas, leves, com dimensões e alt (PERF, A11Y, LGPD)', () => {
+    let total = 0;
+    for (const p of pages) {
+      const html = readFileSync(`dist/public/${p}.html`, 'utf8');
+      for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) {
+        total++;
+        assert.match(tag, /\bwidth="\d+" height="\d+"/, `${p}: dimensões evitam salto de layout`);
+        assert.match(tag, /\balt="[^"]*"/, `${p}: alt obrigatório`);
+        assert.match(tag, /\b(loading="lazy"|fetchpriority="high")/, `${p}: prioridade de carregamento`);
+      }
+      // Toda URL de imagem aponta para /assets/ do próprio site (nenhum banco de imagens recebe dados do visitante)
+      for (const [, url] of html.matchAll(/(?:src|srcset)="([^"]+)"/g)) {
+        for (const part of url.split(',')) {
+          const file = part.trim().split(' ')[0];
+          assert.match(file, /^\/assets\//, `${p}: ${file}`);
+          const size = statSync(join('dist/public', file)).size;
+          assert.ok(size < 100_000, `${p}: ${file} tem ${size} bytes`);
+        }
+      }
+    }
+    assert.ok(total >= 6, 'fotos presentes nas páginas');
+    assert.match(readFileSync('dist/public/index.html', 'utf8'), /Fotos ilustrativas de banco de imagens/);
   });
 
   test('sitemap e robots existem', () => {
