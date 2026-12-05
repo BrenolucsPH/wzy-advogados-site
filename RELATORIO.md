@@ -1,11 +1,11 @@
 # Relatório final — Site WZY Advogados
 
-Data: 05/12/2026
+Data: 05/12/2026 (atualizado com o deploy no Vercel + Supabase)
 
 ## 1. Resumo
 
-Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Node 24 + Express, páginas geradas no build, SQLite embutido. Lighthouse mobile: 100/100/100/100 nas páginas medidas; 42 testes automatizados passando.
-Ficou de fora ou depende de você: dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, DNS/SMTP e a varredura com gitleaks (Docker estava desligado; feita varredura por padrões em todo o histórico, sem achados).
+Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Páginas geradas no build e servidas pela CDN do Vercel; API em função serverless em São Paulo; banco Postgres no Supabase em São Paulo (SQLite local no desenvolvimento). Lighthouse mobile: 100/100/100/100 nas páginas medidas; 51 testes automatizados passando.
+Ficou de fora ou depende de você: definir a senha do banco e a variável `DATABASE_URL` (sem isso o formulário fica indisponível), dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, DNS/SMTP e a varredura com gitleaks (Docker estava desligado; feita varredura por padrões em todo o histórico, sem achados).
 
 ## 2. Tabela de conformidade
 
@@ -81,17 +81,17 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | PERF-11 | Atendida | `package.json` | 6 dependências de produção; Lighthouse só em desenvolvimento |
 | PERF-12 | Não se aplica | — | Nenhum endpoint lista dados |
 | PERF-13 | Não se aplica | — | Sem consultas com relacionamentos |
-| PERF-14 | Atendida | `src/server/db.js` | Colunas explícitas em todas as consultas |
-| PERF-15 | Atendida | `EXPLAIN QUERY PLAN`: `SEARCH leads USING INDEX idx_leads_created_at` e `idx_leads_mail_status` | |
-| PERF-16 | Atendida | `db.js` (uma conexão aberta na inicialização e reutilizada) | SQLite embutido não usa pool |
+| PERF-14 | Atendida | `src/server/db.js`, `src/server/db-postgres.js` | Colunas explícitas em todas as consultas |
+| PERF-15 | Atendida | `EXPLAIN QUERY PLAN` (SQLite): `SEARCH leads USING INDEX idx_leads_created_at` e `idx_leads_mail_status`; mesmos índices em `db/migrations/001_init.sql` | Com a tabela vazia, o Postgres prefere varredura sequencial; o ganho do índice aparece com volume |
+| PERF-16 | Atendida | `db-postgres.js` (pooler do Supabase em modo transação, máx. 3 conexões por instância, `prepare: false`) | Local: uma conexão SQLite reutilizada |
 | PERF-17 | Atendida | `mailer.js` (timeouts 8–10s), `processMailQueue` (máx. 2 tentativas); `chat.js` timeout 8s | Teste "falha do provedor" |
-| PERF-18 | Atendida | `mailer.js` fila no banco | Resposta ao visitante não espera o e-mail |
+| PERF-18 | Atendida | `mailer.js` fila no banco; `api/index.js` com `waitUntil` | Resposta ao visitante não espera o e-mail |
 | PERF-19 | Não se aplica | — | Nenhuma consulta lenta medida |
 | PERF-20 | Atendida | teste "compressão ativa" | gzip/brotli via `compression` |
 | PERF-21 | Atendida | teste "assets com cache longo" | Hash no nome + `immutable` por 1 ano |
-| PERF-22 | Parcial | README "Publicar" | Depende da hospedagem: recomendo Cloudflare ou CDN da plataforma na frente |
-| PERF-23 | Atendida | arquitetura | Banco embutido no mesmo servidor |
-| PERF-24 | Não se aplica | — | Tráfego de site institucional; uma instância basta. SQLite exige instância única: para escalar horizontalmente, migrar para Postgres |
+| PERF-22 | Atendida | `vercel.json` (`outputDirectory: dist/public`) | Páginas e arquivos estáticos servidos pela CDN do Vercel |
+| PERF-23 | Atendida | `vercel.json` `regions: ["gru1"]`; Supabase `sa-east-1` | Função e banco em São Paulo |
+| PERF-24 | Atendida | Vercel Functions | A plataforma escala as instâncias sozinha; limite de requisições compartilhado no Postgres |
 | PERF-25 | Atendida | `src/client/vitals.js`, `POST /api/vitals`, log `web_vitals` | Medição real (LCP, INP, CLS, FCP, TTFB) só com consentimento; painel/alerta depende da plataforma de logs |
 | PERF-26 | Atendida | seção 5 | INP não é medível em laboratório; TBT 0 ms como indicador. INP real virá de PERF-25 |
 | PERF-27 | Parcial | `app.js` (`requestId` em todos os logs) | OpenTelemetry não incluído: o back-end tem 2 endpoints que fazem um INSERT local. Proposta: adicionar `@opentelemetry/sdk-node` se surgirem integrações externas |
@@ -104,7 +104,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | SEG-01 a SEG-05 | Não se aplica | teste "não existem rotas de admin, login ou upload" | Sem login, senhas, admin ou sessão |
 | SEG-06 | Atendida | testes de CSRF (sem Origin, Origin de outro site, text/plain) | Origin obrigatório + `application/json`; o site não usa cookies |
 | SEG-07 | Não se aplica | — | Nenhum endpoint lê ou altera dados por ID |
-| SEG-08 | Parcial | `db.js`, `Dockerfile` (`/data`, usuário `node`), `scripts/backup.js` | Banco sem porta de rede, fora da pasta pública, processo sem root. RLS não existe no SQLite. Backup automático precisa ser agendado na hospedagem |
+| SEG-08 | Parcial | `db/migrations/001_init.sql`; consulta no Supabase: RLS ligado nas 3 tabelas, `anon`/`authenticated` sem acesso ao schema `app`; consultor de segurança do Supabase: 0 alertas; `tests/postgres.test.js` (papel `wzy_app` não consegue DROP, CREATE nem alterar colunas fora da fila) | Schema privado + RLS + papel mínimo. Falta backup: o plano gratuito do Supabase não oferece backup para download (ver EXT-02) |
 | SEG-09 | Atendida | testes "SQL injection" | Todas as consultas preparadas com parâmetros |
 | SEG-10 | Atendida | `validation.js` (zod `.strict()`); teste "tipos errados" | Tipo, tamanho, formato e lista fechada |
 | SEG-11 | Atendida | `layout.js` `esc`, `chat.js` `textContent`, CSP sem `unsafe-inline`; teste "escape de HTML" | E-mail ao escritório só em texto puro |
@@ -118,7 +118,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | SEG-19 | Atendida | `tests/production.test.js` | HTTP → HTTPS 301, HSTS 1 ano. TLS em si é da hospedagem |
 | SEG-20 | Atendida | teste "sem CORS liberado" | Nenhum cabeçalho `Access-Control-*` |
 | SEG-21 | Atendida | teste "cabeçalhos de segurança presentes" | CSP, nosniff, Referrer-Policy, Permissions-Policy, `frame-ancestors 'none'`, HSTS |
-| SEG-22 | Atendida | testes "6º envio bloqueado" e "bloqueio progressivo" | 5 envios aceitos/15 min; 10 erros/hora bloqueiam por 1h; vitals 20/min |
+| SEG-22 | Atendida | testes "6º envio bloqueado", "bloqueio progressivo" e "limite compartilhado" (Postgres) | 5 envios aceitos/15 min; 10 erros/hora bloqueiam por 1h; vitals 20/min. No Vercel o contador fica no Postgres e vale para todas as instâncias; guarda só um HMAC do IP |
 | SEG-23 | Parcial | `logger.js`; testes de logs | Eventos `security` registrados sem dados pessoais. Alerta precisa ser configurado na hospedagem |
 | SEG-24 | Atendida | `npm audit`: 0 vulnerabilidades; `package-lock.json` | |
 | SEG-25 | Atendida | teste "arquivos sensíveis não são servidos" | `.env`, `.git`, código, banco, source maps, listagem de diretório: todos 404 |
@@ -136,12 +136,12 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | LGPD-05 | Não se aplica | — | Não há comunicação de marketing |
 | LGPD-06 | Não se aplica | — | Idem |
 | LGPD-07 | Atendida | `docs/PLANO.md`, seção 4 | Cada campo tem finalidade |
-| LGPD-08 | Atendida | `db.purgeExpired` a cada 6h; teste "prazo de guarda" | |
+| LGPD-08 | Atendida | `pg_cron` diário no Supabase (`wzy-purge-leads`); exclusão também após cada envio; testes "prazo de guarda" (SQLite e Postgres) | |
 | LGPD-09 | Atendida | assunto "Meus dados pessoais (LGPD)" no formulário + e-mail do encarregado | Atendimento manual em até 15 dias, descrito na política |
 | LGPD-10 | Atendida | política de privacidade | Canal específico existe; preencha `DPO_NAME` e `PRIVACY_EMAIL` |
 | LGPD-11 | Atendida | `docs/INCIDENTES.md` | Preencher os responsáveis |
 | LGPD-12 | Atendida | declaração de 18+ no aceite; política | O site não coleta dados de crianças |
-| LGPD-13 | Atendida | política, seção "Com quem compartilhamos" | Ajustar quando escolher hospedagem e SMTP |
+| LGPD-13 | Atendida | política, seção "Com quem compartilhamos" | Banco e função em São Paulo. O Vercel é uma empresa dos EUA e seus logs podem ser processados fora do Brasil; a política já informa a transferência |
 
 ### Consumidor (CDC)
 
@@ -173,9 +173,9 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
-| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 42 testes ok | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
-| EXT-02 | Parcial | `scripts/backup.js`, teste "backup e restauração" | Restauração testada. Agendamento automático é configuração da hospedagem |
-| EXT-03 | Atendida | `config.js`, `.env.example`, README "Ambientes" | Homologação não é indexada |
+| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 51 testes ok (7 contra Postgres real embutido) | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
+| EXT-02 | Parcial | `scripts/backup.js`, teste "backup e restauração" (SQLite) | No Supabase gratuito não há backup para download: exporte com `pg_dump` ou contrate o plano Pro (backup diário). Restauração do Postgres não testada |
+| EXT-03 | Atendida | `config.js`, `.env.example`, README "Ambientes" | Produção = branch `main`; prévias do Vercel = homologação, sem indexação |
 | EXT-04 | Atendida | screenshots 360/768/1280; `scrollWidth <= innerWidth` | |
 | EXT-05 | Atendida | testes de páginas; `sitemap.xml`, `robots.txt`, Open Graph; teste 404 | Lighthouse SEO 100 no build de produção |
 | EXT-06 | Atendida | `toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })`; validação de telefone | CPF, CNPJ, CEP e moeda não são coletados nem exibidos |
@@ -221,7 +221,7 @@ Nenhuma falha crítica ou alta em aberto.
 
 | Campo | Finalidade | Base legal (LGPD) | Prazo de guarda | Onde fica |
 |---|---|---|---|---|
-| Nome | Chamar a pessoa no retorno | Art. 7º, V (procedimentos preliminares a contrato, a pedido do titular) | 180 dias (`LEAD_RETENTION_DAYS`), exclusão automática | SQLite no servidor (`leads.name`) e e-mail enviado ao escritório |
+| Nome | Chamar a pessoa no retorno | Art. 7º, V (procedimentos preliminares a contrato, a pedido do titular) | 180 dias, exclusão automática | Postgres no Supabase, São Paulo (`app.leads.name`), e e-mail enviado ao escritório |
 | E-mail | Responder | Art. 7º, V | 180 dias | `leads.email` + e-mail ao escritório |
 | Telefone | Responder | Art. 7º, V | 180 dias | `leads.phone` + e-mail ao escritório |
 | Assunto | Encaminhar à área | Art. 7º, V | 180 dias | `leads.area` |
@@ -270,6 +270,7 @@ O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação
    - DKIM: registro(s) CNAME/TXT fornecidos pelo provedor
    - DMARC: TXT em `_dmarc.seudominio.com.br` começando com `v=DMARC1; p=none; rua=mailto:<sua-caixa>` e, depois de 2 a 4 semanas sem problemas, `p=quarantine`
 5. **Hospedagem**: `TRUST_PROXY=1`, `SITE_URL` com https, disco persistente para `/data`, CDN na frente, retenção de logs de 6 meses, alertas para `"level":"error"` e `"level":"security"`, agendamento diário de `npm run backup` com cópia para outro local.
-6. **Gitleaks**: com o Docker Desktop aberto, rode `docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:latest git /repo` para confirmar a varredura de segredos do histórico.
-7. Teste de invasão contratado não é necessário: o site não tem pagamento nem login.
-8. Depois de publicar, rode o Lighthouse no domínio real e acompanhe os eventos `web_vitals` nos logs.
+6. **Ativar o formulário em produção**: definir a senha do papel `wzy_app` e criar `DATABASE_URL` no Vercel (passo a passo no README, seção "Publicar"). Opcional: variáveis SMTP para avisos por e-mail. Backup do Supabase: `pg_dump` periódico ou plano Pro.
+7. **Gitleaks**: com o Docker Desktop aberto, rode `docker run --rm -v "${PWD}:/repo" zricethezav/gitleaks:latest git /repo` para confirmar a varredura de segredos do histórico.
+8. Teste de invasão contratado não é necessário: o site não tem pagamento nem login.
+9. Depois de publicar, rode o Lighthouse no domínio real e acompanhe os eventos `web_vitals` nos logs.

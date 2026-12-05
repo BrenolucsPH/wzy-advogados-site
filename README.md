@@ -3,7 +3,7 @@
 Site institucional do escritório: apresentação, áreas de atuação (Direito do Trabalho e Direito Civil), perguntas frequentes com chat de dúvidas, formulário de contato e páginas legais.
 
 - Páginas geradas no build (HTML estático) e servidas por um servidor Node/Express.
-- Formulário de contato grava no SQLite embutido do Node e avisa o escritório por e-mail (SMTP).
+- Formulário de contato grava no banco (Postgres/Supabase em produção, SQLite local no desenvolvimento) e avisa o escritório por e-mail (SMTP, opcional).
 - Sem login, sem painel, sem pagamento, sem IA, sem rastreadores de terceiros.
 
 ## Requisitos
@@ -49,10 +49,10 @@ Todas estão em `.env.example`. O servidor valida as variáveis ao iniciar e nã
 | `SITE_URL` | sim | URL pública com `https://` fora do desenvolvimento |
 | `PORT` | não | Porta (padrão 3000) |
 | `TRUST_PROXY` | em produção | Número de proxies na frente (1 na maioria das hospedagens) |
-| `DATABASE_PATH` | não | Arquivo SQLite, fora da pasta pública |
+| `DATABASE_PATH` | não | Arquivo SQLite local, usado quando não há `DATABASE_URL` |
+| `DATABASE_URL` | no Vercel | Postgres do Supabase com o papel `wzy_app` (ver "Publicar") |
 | `LEAD_RETENTION_DAYS` | não | Prazo de guarda dos contatos (padrão 180) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | em staging/production | Envio do aviso de novo contato |
-| `LEADS_INBOX` | em staging/production | Caixa que recebe os avisos |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `LEADS_INBOX` | opcional (todos ou nenhum) | Aviso por e-mail de novo contato. Sem SMTP, os contatos ficam só no banco |
 | `FIRM_*` | recomendadas | Dados públicos do escritório. Campo vazio não aparece no site |
 | `DPO_NAME`, `PRIVACY_EMAIL` | recomendadas | Encarregado de dados (aparece na Política de Privacidade) |
 
@@ -70,9 +70,27 @@ Nunca copie a senha SMTP de produção para outros ambientes.
 
 ## Publicar
 
-O site precisa de um servidor Node com disco persistente para o arquivo SQLite. Recomendação: hospedagem com região em São Paulo (dados no Brasil) e disco persistente, por exemplo Fly.io (região `gru`) com volume, ou uma VPS no Brasil. Coloque o Cloudflare (ou a CDN da hospedagem) na frente para servir os arquivos estáticos (PERF-22).
+### Vercel + Supabase (configuração atual)
 
-### Com Docker
+- **Páginas**: geradas no build e servidas pela CDN do Vercel (`vercel.json` repete os cabeçalhos de segurança do servidor).
+- **API** (`/api/contato`, `/api/vitals`): função em `api/index.js`, região `gru1` (São Paulo).
+- **Banco**: Supabase na região `sa-east-1` (São Paulo). Migrações em `db/migrations/`. O schema `app` é privado (fora da API REST pública do Supabase), tem RLS ligado e é acessado só pelo papel `wzy_app`, com permissões mínimas.
+- **Rotinas**: `pg_cron` no Supabase exclui contatos com mais de 180 dias (03:00 de Brasília) e limpa os contadores de limite de requisições.
+- Cada push na branch `main` gera um deploy de produção; outras branches geram prévias (sem indexação no Google).
+
+Para ativar o formulário (uma vez):
+
+1. No Supabase, abra **SQL Editor** e rode, trocando a senha por uma forte gerada no seu gerenciador de senhas:
+   ```sql
+   alter role wzy_app with login password 'SENHA-FORTE-AQUI';
+   ```
+2. Em **Connect → Connection string → Transaction pooler**, copie a URL e troque o usuário `postgres.<ref>` por `wzy_app.<ref>` e a senha pela do passo 1.
+3. No Vercel, em **Settings → Environment Variables**, crie `DATABASE_URL` (tipo Sensitive, ambientes Production e Preview) com essa URL. Opcional: as variáveis `SMTP_*` e `LEADS_INBOX` para receber avisos por e-mail, e `SITE_URL` quando tiver domínio próprio.
+4. Faça um novo deploy (Deployments → Redeploy).
+
+Enquanto `DATABASE_URL` não existir, o formulário mostra "temporariamente indisponível" em vez de quebrar.
+
+### Com Docker (hospedagem própria com disco)
 
 ```powershell
 docker build -t wzy-site --build-arg SITE_URL=https://www.seudominio.com.br --build-arg FIRM_OAB_REGISTRATION="..." .
@@ -93,6 +111,9 @@ docker run -p 3000:3000 -v wzy-data:/data --env-file .env.production wzy-site
 7. `npm run check` sem erros.
 
 ## Backups
+
+- **Supabase (produção)**: o plano gratuito não oferece backups para download. Exporte com `pg_dump` (usuário `postgres`) periodicamente, ou use o plano Pro (backups diários com 7 dias de retenção).
+- **SQLite (local/Docker)**:
 
 - Criar: `npm run backup` (usa `VACUUM INTO`, funciona com o servidor rodando, e confere a integridade do arquivo).
 - Restaurar:
@@ -119,7 +140,9 @@ node -e "const {DatabaseSync}=require('node:sqlite');const db=new DatabaseSync(p
 ## Estrutura
 
 ```
-src/server/   servidor (app, config, banco, e-mail, validação, logs)
+api/          função serverless do Vercel
+db/           migrações do Postgres (Supabase)
+src/server/   servidor (app, config, banco SQLite e Postgres, e-mail, validação, logs)
 src/site/     gerador das páginas e conteúdo
 src/client/   CSS e JavaScript do navegador
 scripts/      backup, restauração, imagem de compartilhamento

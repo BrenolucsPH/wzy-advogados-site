@@ -23,9 +23,11 @@ Contagem a partir do `package-lock.json` em 05/12/2026:
 
 | Escopo | Licenças |
 |---|---|
-| Produção (88 pacotes, enviados ao servidor) | MIT (82), ISC (4), MIT-0 (1), BSD-3-Clause (1) |
-| Desenvolvimento (não vão para produção) | MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, BlueOak-1.0.0, OFL-1.1 (fontes) |
+| Produção (113 pacotes, enviados ao servidor) | MIT (98), ISC (7), Apache-2.0 (5), MIT-0 (1), Unlicense (1), BSD-3-Clause (1) |
+| Desenvolvimento (não vão para produção) | MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, BlueOak-1.0.0, OFL-1.1 (fontes), MPL-2.0 (1), MIT OR CC0-1.0 (1) |
 
-Nenhuma dependência usa GPL, AGPL ou LGPL. Todas permitem uso comercial sem obrigar a abrir o código do site.
+Nenhuma dependência usa GPL, AGPL ou LGPL. O único copyleft é um pacote MPL-2.0 usado pelo Lighthouse (só medição local): ele não é distribuído com o site e a MPL só obrigaria a publicar alterações feitas nesse próprio pacote.
 
-Principais pacotes de produção: express (MIT), helmet (MIT), express-rate-limit (MIT), compression (MIT), zod (MIT), nodemailer (MIT-0).
+Principais pacotes de produção: express (MIT), helmet (MIT), express-rate-limit (MIT), compression (MIT), zod (MIT), nodemailer (MIT-0), postgres (Unlicense, domínio público), @vercel/functions (Apache-2.0).
+
+Testes: @electric-sql/pglite e @electric-sql/pglite-socket (Apache-2.0) rodam um Postgres embutido para testar o banco de produção.
