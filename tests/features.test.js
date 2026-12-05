@@ -232,3 +232,19 @@ describe('páginas geradas (EXT-05, A11Y-04)', () => {
     assert.equal(esc(`<a href="x">'&`), '&lt;a href=&quot;x&quot;&gt;&#39;&amp;');
   });
 });
+
+describe('configuração do Vercel', () => {
+  test('cada página gerada tem rota limpa e redirecionamento do .html; sem cleanUrls (quebraria o 404)', () => {
+    const vercel = JSON.parse(readFileSync('vercel.json', 'utf8'));
+    assert.equal(vercel.cleanUrls, undefined);
+    const pages = ['quem-somos', 'direito-trabalhista', 'direito-civil', 'perguntas-frequentes', 'contato', 'politica-de-privacidade', 'termos-de-uso', 'cookies'];
+    for (const p of pages) {
+      assert.ok(vercel.rewrites.some((/** @type {any} */ r) => r.source === `/${p}` && r.destination === `/${p}.html`), `rewrite ${p}`);
+      assert.ok(vercel.redirects.some((/** @type {any} */ r) => r.source === `/${p}.html` && r.destination === `/${p}`), `redirect ${p}`);
+    }
+    const generated = readFileSync('dist/public/sitemap.xml', 'utf8').match(/<loc>[^<]+<\/loc>/g) ?? [];
+    assert.equal(generated.length, pages.length + 1, 'sitemap e rotas do Vercel cobrem as mesmas páginas');
+    const csp = vercel.headers[0].headers.find((/** @type {any} */ h) => h.key === 'Content-Security-Policy').value;
+    assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval/);
+  });
+});
