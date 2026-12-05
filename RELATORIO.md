@@ -4,7 +4,7 @@ Data: 05/12/2026 (atualizado com o deploy no Vercel + Supabase)
 
 ## 1. Resumo
 
-Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Páginas geradas no build e servidas pela CDN do Vercel; API em função serverless em São Paulo; banco Postgres no Supabase em São Paulo (SQLite local no desenvolvimento). Lighthouse mobile: 100/100/100/100 nas páginas medidas; 51 testes automatizados passando.
+Site institucional com 9 páginas + 404 (início, quem somos, Direito do Trabalho, Direito Civil, perguntas frequentes, contato, privacidade, termos, cookies), chat de perguntas comuns sem IA, formulário de contato com fila de e-mail e exclusão automática após 180 dias. Páginas geradas no build e servidas pela CDN do Vercel; API em função serverless em São Paulo; banco Postgres no Supabase em São Paulo (SQLite local no desenvolvimento). Lighthouse mobile: 100/100/100/100 nas páginas medidas; 54 testes automatizados passando. Publicado em https://wzy-advogados-site.vercel.app
 Ficou de fora ou depende de você: definir a senha do banco e a variável `DATABASE_URL` (sem isso o formulário fica indisponível), dados reais do escritório (OAB, CNPJ, razão social, equipe), revisão jurídica dos textos, DNS/SMTP e a varredura com gitleaks (Docker estava desligado; feita varredura por padrões em todo o histórico, sem achados).
 
 ## 2. Tabela de conformidade
@@ -121,7 +121,7 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 | SEG-22 | Atendida | testes "6º envio bloqueado", "bloqueio progressivo" e "limite compartilhado" (Postgres) | 5 envios aceitos/15 min; 10 erros/hora bloqueiam por 1h; vitals 20/min. No Vercel o contador fica no Postgres e vale para todas as instâncias; guarda só um HMAC do IP |
 | SEG-23 | Parcial | `logger.js`; testes de logs | Eventos `security` registrados sem dados pessoais. Alerta precisa ser configurado na hospedagem |
 | SEG-24 | Atendida | `npm audit`: 0 vulnerabilidades; `package-lock.json` | |
-| SEG-25 | Atendida | teste "arquivos sensíveis não são servidos" | `.env`, `.git`, código, banco, source maps, listagem de diretório: todos 404 |
+| SEG-25 | Atendida | teste "arquivos sensíveis não são servidos"; `curl` no site publicado | `.env`, `.git`, código, banco, source maps, listagem de diretório: todos 404 (local e no Vercel) |
 | SEG-26 | Atendida | seção 3 | |
 | SEG-27 | Atendida | seção 3 | |
 
@@ -173,11 +173,11 @@ Legenda de evidências: `npm test` roda `tests/*.test.js`; "Lighthouse" = relat�
 
 | Código | Status | Evidência | Observação |
 |---|---|---|---|
-| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 51 testes ok (7 contra Postgres real embutido) | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
+| EXT-01 | Atendida | `npm run check`: lint ok, tipos ok, 54 testes ok (7 contra Postgres real embutido) | Fluxos: formulário, exclusão por prazo, backup. Cadastro, login e pagamento não existem |
 | EXT-02 | Parcial | `scripts/backup.js`, teste "backup e restauração" (SQLite) | No Supabase gratuito não há backup para download: exporte com `pg_dump` ou contrate o plano Pro (backup diário). Restauração do Postgres não testada |
 | EXT-03 | Atendida | `config.js`, `.env.example`, README "Ambientes" | Produção = branch `main`; prévias do Vercel = homologação, sem indexação |
 | EXT-04 | Atendida | screenshots 360/768/1280; `scrollWidth <= innerWidth` | |
-| EXT-05 | Atendida | testes de páginas; `sitemap.xml`, `robots.txt`, Open Graph; teste 404 | Lighthouse SEO 100 no build de produção |
+| EXT-05 | Atendida | testes de páginas; `sitemap.xml`, `robots.txt`, Open Graph; teste 404; `curl` no site publicado: `/a/b/c`, `/.env`, `/package.json` → 404 | Lighthouse SEO 100 no build de produção e no site publicado |
 | EXT-06 | Atendida | `toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })`; validação de telefone | CPF, CNPJ, CEP e moeda não são coletados nem exibidos |
 | EXT-07 | Parcial | seção 7 | O site envia e-mail ao escritório; DNS é com você |
 | EXT-08 | Parcial | `logger.js` | Logs estruturados sem dados pessoais; rastreamento de erros com alerta depende da plataforma (ou Sentry, a seu critério) |
@@ -213,6 +213,7 @@ Todos os testes estão em `tests/security.test.js` e `tests/production.test.js`.
 | HTTP em produção | Passou (301 para HTTPS + HSTS) | `production.test.js` | Alta | — |
 | Dados pessoais nos logs | Passou (nome, e-mail, telefone e mensagem ausentes) | teste de logs | Alta | — |
 | Contraste da borda dos campos | Falhou (2,84:1) | cálculo de contraste | Baixa (acessibilidade) | Corrigido para 5,96:1 |
+| Endereço inexistente no Vercel (`/nao-existe`, `/.env`) | Falhou (200 com a página inicial; nenhum arquivo vazou) | `curl` no site publicado | Média (SEO e EXT-05) | Corrigido com a função `api/nao-encontrado.js` e regra final no `vercel.json`: agora 404 real. Teste "regra final não captura páginas, arquivos nem a API" |
 | Formulário continuava visível após sucesso | Falhou (`display:grid` anulava `hidden`) | teste no navegador | Baixa (UX) | Corrigido com `[hidden] { display: none !important }` |
 
 Nenhuma falha crítica ou alta em aberto.
@@ -247,6 +248,9 @@ Ferramenta: Lighthouse 13.7.0, modo celular (Moto G Power emulado), limitação 
 | Perguntas frequentes | Depois | 100 | 100 | 100 | 100 | 0,8s | 0 | 0ms |
 | Política de Privacidade | Depois | 100 | 100 | 100 | 100 | 0,8s | 0 | 0ms |
 | Início, rede lenta (400ms RTT, 400 kbps, CPU 6x) | Depois | 98 | — | — | — | 2,0s | 0 | — |
+| Início, publicado no Vercel (https://wzy-advogados-site.vercel.app) | Produção | 100 | 100 | 100 | 100 | 1,1s | 0 | 0ms |
+| Contato, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 0,9s | 0 | 0ms |
+| Perguntas frequentes, publicado no Vercel | Produção | 100 | 100 | 100 | 100 | 0,9s | 0 | 0ms |
 
 O SEO 66 "antes" era o `robots.txt` de desenvolvimento, que bloqueia indexação de propósito. Não houve otimização de velocidade a fazer: a primeira medição já ficou dentro das metas, então nenhuma infraestrutura extra foi adicionada. Peso total da home: 86 KiB. INP não é medido em laboratório; ele virá da medição real (PERF-25) após a publicação.
 
