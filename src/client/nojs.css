@@ -1,0 +1,3 @@
+/* Sem JavaScript: menu sempre visível e controles que dependem de script ocultos. */
+.site-nav { display: block !important; }
+.nav-toggle, .chat-launcher, [data-cookie-form] { display: none !important; }
