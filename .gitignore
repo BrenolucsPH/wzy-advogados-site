@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+backups/
+coverage/
+.lighthouse/
+*.log
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+.DS_Store
